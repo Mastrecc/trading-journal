@@ -36,5 +36,13 @@
       "../public/icons/icon-192.png",
       "../public/icons/icon-512.png"
     ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDVCNDMxMDQ0RjFCMEY3NUEKUldSYTk3RHhSQkJEVzAxaGN1QnczOE1rbG9TNEhydC9sbmQrWFloNzE3Q1VBTyt5V0s4a0xiWGUK",
+      "endpoints": [
+        "https://github.com/Mastrecc/trading-journal/releases/latest/download/latest.json"
+      ]
+    }
   }
 }

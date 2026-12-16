@@ -53,33 +53,27 @@ pub async fn check_for_updates(
     let current_version = app.package_info().version.to_string();
     let (url_opt, pubkey_opt) = resolve_updater_url(&paths, endpoint_override)?;
 
-    let Some(endpoint) = url_opt else {
-        return Ok(UpdateCheckResult {
-            configured: false,
-            update_available: false,
-            current_version,
-            latest_version: None,
-            release_notes: None,
-            message: "Update feed URL not configured yet. Add your GitHub Releases latest.json URL in Settings.".to_string(),
-        });
+    let updater = if let Some(endpoint) = url_opt {
+        let mut builder = app
+            .updater_builder()
+            .endpoints(vec![endpoint])
+            .map_err(|e| format!("Failed to configure updater endpoint: {e}"))?;
+
+        if let Some(pk) = pubkey_opt
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            builder = builder.pubkey(pk.to_string());
+        }
+
+        builder
+            .build()
+            .map_err(|e| format!("Updater initialization failed (check public key / endpoint): {e}"))?
+    } else {
+        app.updater()
+            .map_err(|e| format!("Updater initialization failed: {e}"))?
     };
-
-    let mut builder = app
-        .updater_builder()
-        .endpoints(vec![endpoint])
-        .map_err(|e| format!("Failed to configure updater endpoint: {e}"))?;
-
-    if let Some(pk) = pubkey_opt
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-    {
-        builder = builder.pubkey(pk.to_string());
-    }
-
-    let updater = builder
-        .build()
-        .map_err(|e| format!("Updater initialization failed (check public key / endpoint): {e}"))?;
 
     match updater.check().await {
         Ok(Some(update)) => Ok(UpdateCheckResult {
@@ -109,26 +103,27 @@ pub async fn install_update(
     endpoint_override: Option<String>,
 ) -> Result<String, String> {
     let (url_opt, pubkey_opt) = resolve_updater_url(&paths, endpoint_override)?;
-    let Some(endpoint) = url_opt else {
-        return Err("No update feed URL configured in Settings.".to_string());
+    let updater = if let Some(endpoint) = url_opt {
+        let mut builder = app
+            .updater_builder()
+            .endpoints(vec![endpoint])
+            .map_err(|e| format!("Failed to configure updater endpoint: {e}"))?;
+
+        if let Some(pk) = pubkey_opt
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            builder = builder.pubkey(pk.to_string());
+        }
+
+        builder
+            .build()
+            .map_err(|e| format!("Updater initialization failed: {e}"))?
+    } else {
+        app.updater()
+            .map_err(|e| format!("Updater initialization failed: {e}"))?
     };
-
-    let mut builder = app
-        .updater_builder()
-        .endpoints(vec![endpoint])
-        .map_err(|e| format!("Failed to configure updater endpoint: {e}"))?;
-
-    if let Some(pk) = pubkey_opt
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-    {
-        builder = builder.pubkey(pk.to_string());
-    }
-
-    let updater = builder
-        .build()
-        .map_err(|e| format!("Updater initialization failed: {e}"))?;
 
     let Some(update) = updater
         .check()
