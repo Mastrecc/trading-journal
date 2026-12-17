@@ -56,7 +56,7 @@ function ImportContent() {
         </div>
       ) : (
         <ImportPageClient
-          key={accounts[0]?.id ?? "empty"}
+          key={`${selectedAccountId}:${accounts.length}`}
           accounts={accounts}
           defaultAccountId={selectedAccountId}
         />

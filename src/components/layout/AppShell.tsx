@@ -14,6 +14,7 @@ import {
   Plus,
   Settings,
   Upload,
+  Wallet,
 } from "lucide-react";
 import type { Account, PlaybookSetup } from "@/types/trading";
 import {
@@ -27,6 +28,7 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
 import { TradeFormDialog } from "@/components/trades/TradeFormDialog";
 import { SettingsDialog } from "@/components/layout/SettingsDialog";
+import { AccountsDialog } from "@/components/layout/AccountsDialog";
 import { cn } from "@/lib/utils";
 
 interface AppShellProps {
@@ -58,6 +60,7 @@ export function AppShell({
   const searchParams = useSearchParams();
   const [logOpen, setLogOpen] = React.useState(false);
   const [settingsOpen, setSettingsOpen] = React.useState(false);
+  const [accountsOpen, setAccountsOpen] = React.useState(false);
   const [backingUp, setBackingUp] = React.useState(false);
   const [backupNotice, setBackupNotice] = React.useState<string | null>(null);
 
@@ -216,15 +219,35 @@ export function AppShell({
             <Select
               value={selectedAccountId}
               onChange={(e) => handleAccountChange(e.target.value)}
-              className="h-8 w-56 text-xs"
+              className="h-8 w-64 text-xs"
             >
-              <option value="all">All Accounts</option>
-              {accounts.map((acc) => (
-                <option key={acc.id} value={acc.id}>
-                  {acc.name}
-                </option>
-              ))}
+              <option value="all">All Live Accounts (Excl. Sim)</option>
+              {accounts.map((acc) => {
+                const tag =
+                  acc.accountType === "SIM"
+                    ? " [SIM]"
+                    : acc.accountType === "OPTIONS"
+                    ? " [OPT]"
+                    : acc.accountType === "STOCKS"
+                    ? " [STK]"
+                    : "";
+                return (
+                  <option key={acc.id} value={acc.id}>
+                    {acc.name}
+                    {tag}
+                  </option>
+                );
+              })}
             </Select>
+            <button
+              type="button"
+              onClick={() => setAccountsOpen(true)}
+              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-md border border-[#243042] bg-[#151b24] px-2.5 text-xs font-medium text-slate-200 transition-colors hover:border-sky-500/40 hover:bg-[#1c2430] hover:text-white"
+              title="Add, edit, or delete trading accounts"
+            >
+              <Wallet className="h-3.5 w-3.5 text-sky-400" />
+              <span>Manage</span>
+            </button>
           </div>
 
           <div className="flex items-center gap-2">
@@ -291,6 +314,22 @@ export function AppShell({
       />
 
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
+
+      <AccountsDialog
+        open={accountsOpen}
+        onOpenChange={setAccountsOpen}
+        accounts={accounts}
+        selectedAccountId={selectedAccountId}
+        onAccountsChanged={(nextSelectedId) => {
+          onDataChanged?.();
+          window.dispatchEvent(new CustomEvent("journal-data-updated"));
+          if (nextSelectedId) {
+            handleAccountChange(nextSelectedId);
+          } else {
+            router.refresh();
+          }
+        }}
+      />
     </div>
   );
 }

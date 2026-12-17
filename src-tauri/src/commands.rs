@@ -35,7 +35,27 @@ use crate::storage::{SavedUpload, StoragePaths};
 pub struct CreateAccountInput {
     pub name: String,
     pub broker: Option<String>,
+    pub account_type: Option<String>,
     pub initial_balance: Option<f64>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateAccountInput {
+    pub id: String,
+    pub name: String,
+    pub broker: Option<String>,
+    pub account_type: Option<String>,
+    pub initial_balance: Option<f64>,
+}
+
+fn normalize_account_type(raw: Option<&str>) -> String {
+    match raw.map(|s| s.trim().to_ascii_uppercase()).as_deref() {
+        Some("OPTIONS") => "OPTIONS".to_string(),
+        Some("STOCKS") => "STOCKS".to_string(),
+        Some("SIM") | Some("PAPER") | Some("SIMULATED") => "SIM".to_string(),
+        _ => "GENERAL".to_string(),
+    }
 }
 
 #[tauri::command]
@@ -60,23 +80,26 @@ pub fn create_account(
         .filter(|s| !s.is_empty())
         .unwrap_or("thinkorswim")
         .to_string();
+    let account_type = normalize_account_type(input.account_type.as_deref());
     let initial_balance = input.initial_balance.unwrap_or(10000.0).max(0.0);
     let now = Utc::now().to_rfc3339();
     let account = Account {
         id: format!("acc_{}", &Uuid::new_v4().to_string()[..8]),
         name,
         broker,
+        account_type,
         initial_balance,
         created_at: now,
     };
 
     let conn = db.0.lock().map_err(|e| e.to_string())?;
     conn.execute(
-        "INSERT INTO accounts (id, name, broker, initial_balance, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+        "INSERT INTO accounts (id, name, broker, account_type, initial_balance, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
         params![
             account.id,
             account.name,
             account.broker,
+            account.account_type,
             account.initial_balance,
             account.created_at
         ],
@@ -84,6 +107,61 @@ pub fn create_account(
     .map_err(|e| e.to_string())?;
 
     Ok(account)
+}
+
+#[tauri::command]
+pub fn update_account(
+    db: State<'_, DbState>,
+    input: UpdateAccountInput,
+) -> Result<Account, String> {
+    let name = input.name.trim().to_string();
+    if name.is_empty() {
+        return Err("Account name is required.".to_string());
+    }
+    let broker = input
+        .broker
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("thinkorswim")
+        .to_string();
+    let account_type = normalize_account_type(input.account_type.as_deref());
+    let initial_balance = input.initial_balance.unwrap_or(10000.0).max(0.0);
+
+    let conn = db.0.lock().map_err(|e| e.to_string())?;
+    let affected = conn
+        .execute(
+            "UPDATE accounts SET name = ?1, broker = ?2, account_type = ?3, initial_balance = ?4 WHERE id = ?5",
+            params![name, broker, account_type, initial_balance, input.id],
+        )
+        .map_err(|e| e.to_string())?;
+
+    if affected == 0 {
+        return Err("Account not found.".to_string());
+    }
+
+    let updated = query_accounts(&conn)
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .find(|a| a.id == input.id)
+        .ok_or_else(|| "Account not found after update.".to_string())?;
+    Ok(updated)
+}
+
+#[tauri::command]
+pub fn delete_account(db: State<'_, DbState>, id: String) -> Result<bool, String> {
+    let conn = db.0.lock().map_err(|e| e.to_string())?;
+    let total: i64 = conn
+        .query_row("SELECT COUNT(*) FROM accounts", [], |r| r.get(0))
+        .map_err(|e| e.to_string())?;
+    if total <= 1 {
+        return Err("Cannot delete the last remaining account.".to_string());
+    }
+
+    let affected = conn
+        .execute("DELETE FROM accounts WHERE id = ?1", params![id])
+        .map_err(|e| e.to_string())?;
+    Ok(affected > 0)
 }
 
 // ────────────────────────────── Playbooks ──────────────────────────────

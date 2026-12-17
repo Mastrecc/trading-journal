@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, like, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, like, lte, notInArray } from "drizzle-orm";
 import { db } from "@/db";
 import {
   accounts,
@@ -48,6 +48,19 @@ export async function getFilteredTrades(
   const conditions = [];
   if (filters.accountId && filters.accountId !== "all") {
     conditions.push(eq(trades.accountId, filters.accountId));
+  } else {
+    const simAccounts = await db
+      .select({ id: accounts.id })
+      .from(accounts)
+      .where(eq(accounts.accountType, "SIM"));
+    if (simAccounts.length > 0) {
+      conditions.push(
+        notInArray(
+          trades.accountId,
+          simAccounts.map((a) => a.id)
+        )
+      );
+    }
   }
   if (filters.symbol?.trim()) {
     conditions.push(like(trades.symbol, `%${filters.symbol.trim().toUpperCase()}%`));

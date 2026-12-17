@@ -4,6 +4,11 @@ export const accounts = sqliteTable("accounts", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   broker: text("broker").notNull().default("thinkorswim"),
+  accountType: text("account_type", {
+    enum: ["OPTIONS", "STOCKS", "SIM", "GENERAL"],
+  })
+    .notNull()
+    .default("GENERAL"),
   initialBalance: real("initial_balance").notNull().default(10000),
   createdAt: text("created_at").notNull(),
 });

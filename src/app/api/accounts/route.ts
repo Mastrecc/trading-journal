@@ -38,6 +38,7 @@ export async function POST(request: Request) {
       id: `acc_${crypto.randomUUID().slice(0, 8)}`,
       name: parsed.data.name,
       broker: parsed.data.broker,
+      accountType: parsed.data.accountType,
       initialBalance: parsed.data.initialBalance,
       createdAt: new Date().toISOString(),
     };

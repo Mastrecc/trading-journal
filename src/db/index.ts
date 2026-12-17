@@ -12,6 +12,21 @@ function createSqliteConnection() {
   const sqlite = new Database(DB_PATH);
   sqlite.pragma("journal_mode = WAL");
   sqlite.pragma("foreign_keys = ON");
+
+  // Idempotent, concurrency-safe migration for account_type column on existing local web SQLite DBs
+  try {
+    const cols = sqlite.prepare("PRAGMA table_info(accounts)").all() as Array<{
+      name: string;
+    }>;
+    if (cols.length > 0 && !cols.some((c) => c.name === "account_type")) {
+      sqlite.exec(
+        "ALTER TABLE accounts ADD COLUMN account_type TEXT NOT NULL DEFAULT 'GENERAL'"
+      );
+    }
+  } catch {
+    // Ignore duplicate column error if another build worker migrated concurrently
+  }
+
   return sqlite;
 }
 

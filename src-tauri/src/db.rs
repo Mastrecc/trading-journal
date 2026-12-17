@@ -6,7 +6,7 @@ use rusqlite::{params, Connection};
 use thiserror::Error;
 use uuid::Uuid;
 
-pub const CURRENT_SCHEMA_VERSION: i32 = 1;
+pub const CURRENT_SCHEMA_VERSION: i32 = 2;
 
 #[derive(Debug, Error)]
 pub enum DbError {
@@ -56,6 +56,7 @@ fn migrate(conn: &mut Connection) -> Result<(), DbError> {
                 id TEXT PRIMARY KEY,
                 name TEXT NOT NULL,
                 broker TEXT NOT NULL DEFAULT 'thinkorswim',
+                account_type TEXT NOT NULL DEFAULT 'GENERAL',
                 initial_balance REAL NOT NULL DEFAULT 25000,
                 created_at TEXT NOT NULL
             );
@@ -163,6 +164,25 @@ fn migrate(conn: &mut Connection) -> Result<(), DbError> {
             CREATE INDEX IF NOT EXISTS idx_flags_trade_id ON discipline_flags(trade_id);
             ",
         )?;
+        tx.pragma_update(None, "user_version", 1)?;
+        tx.commit()?;
+    }
+
+    if version < 2 {
+        let mut stmt = conn.prepare("PRAGMA table_info(accounts)")?;
+        let has_account_type = stmt
+            .query_map([], |row| row.get::<_, String>(1))?
+            .filter_map(Result::ok)
+            .any(|col| col == "account_type");
+        drop(stmt);
+
+        let tx = conn.transaction()?;
+        if !has_account_type {
+            tx.execute(
+                "ALTER TABLE accounts ADD COLUMN account_type TEXT NOT NULL DEFAULT 'GENERAL'",
+                [],
+            )?;
+        }
         tx.pragma_update(None, "user_version", CURRENT_SCHEMA_VERSION)?;
         tx.commit()?;
     }
@@ -255,4 +275,62 @@ pub fn ensure_seeded(conn: &mut Connection) -> Result<(), DbError> {
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::queries::{query_filtered_trades, TradeFilterParams};
+
+    #[test]
+    fn isolates_account_pnl_and_excludes_sim_from_all_live() {
+        let conn = init_in_memory_db().expect("init in-memory db");
+        let now = "2026-12-16T15:00:00Z";
+
+        conn.execute(
+            "INSERT INTO accounts (id, name, broker, account_type, initial_balance, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params!["acc_opt", "Options SPY", "thinkorswim", "OPTIONS", 10000.0, now],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO accounts (id, name, broker, account_type, initial_balance, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params!["acc_sim", "Paper Sim", "Paper / Sim", "SIM", 50000.0, now],
+        )
+        .unwrap();
+
+        conn.execute(
+            "INSERT INTO trades (id, account_id, symbol, side, opened_at, closed_at, gross_pnl, fees, created_at)
+             VALUES ('t_live', 'acc_opt', 'SPY', 'LONG', ?1, ?1, 250.0, 2.0, ?1)",
+            params![now],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO trades (id, account_id, symbol, side, opened_at, closed_at, gross_pnl, fees, created_at)
+             VALUES ('t_sim', 'acc_sim', 'SPY', 'LONG', ?1, ?1, -500.0, 0.0, ?1)",
+            params![now],
+        )
+        .unwrap();
+
+        let all_live = query_filtered_trades(
+            &conn,
+            &TradeFilterParams {
+                account_id: Some("all".to_string()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(all_live.len(), 1);
+        assert_eq!(all_live[0].trade.id, "t_live");
+
+        let sim_only = query_filtered_trades(
+            &conn,
+            &TradeFilterParams {
+                account_id: Some("acc_sim".to_string()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(sim_only.len(), 1);
+        assert_eq!(sim_only[0].trade.id, "t_sim");
+    }
 }

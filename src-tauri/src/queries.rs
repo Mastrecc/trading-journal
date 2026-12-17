@@ -103,7 +103,7 @@ fn map_trade_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Trade> {
 
 pub fn query_accounts(conn: &Connection) -> Result<Vec<Account>, rusqlite::Error> {
     let mut stmt = conn.prepare(
-        "SELECT id, name, broker, initial_balance, created_at FROM accounts ORDER BY created_at ASC",
+        "SELECT id, name, broker, account_type, initial_balance, created_at FROM accounts ORDER BY created_at ASC",
     )?;
     let rows = stmt
         .query_map([], |row| {
@@ -111,8 +111,9 @@ pub fn query_accounts(conn: &Connection) -> Result<Vec<Account>, rusqlite::Error
                 id: row.get(0)?,
                 name: row.get(1)?,
                 broker: row.get(2)?,
-                initial_balance: row.get(3)?,
-                created_at: row.get(4)?,
+                account_type: row.get::<_, Option<String>>(3)?.unwrap_or_else(|| "GENERAL".to_string()),
+                initial_balance: row.get(4)?,
+                created_at: row.get(5)?,
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;
@@ -181,6 +182,16 @@ pub fn query_filtered_trades(
         .filter(|s| !s.is_empty())
         .map(|s| format!("{}T23:59:59.999Z", s));
 
+    let sim_account_ids: std::collections::HashSet<String> = if acct_filter.is_none() {
+        query_accounts(conn)?
+            .into_iter()
+            .filter(|a| a.account_type.eq_ignore_ascii_case("SIM"))
+            .map(|a| a.id)
+            .collect()
+    } else {
+        std::collections::HashSet::new()
+    };
+
     let base_filtered: Vec<Trade> = all_trades
         .into_iter()
         .filter(|t| {
@@ -188,6 +199,8 @@ pub fn query_filtered_trades(
                 if t.account_id != a {
                     return false;
                 }
+            } else if sim_account_ids.contains(&t.account_id) {
+                return false;
             }
             if let Some(ref sym) = sym_filter {
                 if !t.symbol.to_ascii_uppercase().contains(sym) {
@@ -396,15 +409,16 @@ pub fn query_trade_detail(
 
     let account = conn
         .query_row(
-            "SELECT id, name, broker, initial_balance, created_at FROM accounts WHERE id = ?1",
+            "SELECT id, name, broker, account_type, initial_balance, created_at FROM accounts WHERE id = ?1",
             params![trade.account_id],
             |row| {
                 Ok(Account {
                     id: row.get(0)?,
                     name: row.get(1)?,
                     broker: row.get(2)?,
-                    initial_balance: row.get(3)?,
-                    created_at: row.get(4)?,
+                    account_type: row.get::<_, Option<String>>(3)?.unwrap_or_else(|| "GENERAL".to_string()),
+                    initial_balance: row.get(4)?,
+                    created_at: row.get(5)?,
                 })
             },
         )

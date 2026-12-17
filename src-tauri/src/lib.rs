@@ -36,6 +36,8 @@ pub fn run() {
             config::save_app_config,
             commands::list_accounts,
             commands::create_account,
+            commands::update_account,
+            commands::delete_account,
             commands::list_playbooks,
             commands::upsert_playbook,
             commands::delete_playbook,

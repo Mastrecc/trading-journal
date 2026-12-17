@@ -176,8 +176,17 @@ export const tauriClient = {
   createAccount: (input: {
     name: string;
     broker?: string;
+    accountType?: string;
     initialBalance?: number;
   }) => invoke<Account>("create_account", { input }),
+  updateAccount: (input: {
+    id: string;
+    name: string;
+    broker?: string;
+    accountType?: string;
+    initialBalance?: number;
+  }) => invoke<Account>("update_account", { input }),
+  deleteAccount: (id: string) => invoke<boolean>("delete_account", { id }),
 
   // Playbooks
   listPlaybooks: () => invoke<PlaybookSetup[]>("list_playbooks"),

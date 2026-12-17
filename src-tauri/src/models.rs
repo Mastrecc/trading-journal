@@ -6,6 +6,7 @@ pub struct Account {
     pub id: String,
     pub name: String,
     pub broker: String,
+    pub account_type: String, // "OPTIONS" | "STOCKS" | "SIM" | "GENERAL"
     pub initial_balance: f64,
     pub created_at: String,
 }
