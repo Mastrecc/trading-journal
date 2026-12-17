@@ -268,7 +268,7 @@ function SettingsDialogBody({
                 <Shield className="h-3 w-3 shrink-0" />
                 Saved in{" "}
                 <code className="font-mono text-slate-400">
-                  %APPDATA%\com.tradingjournal.app\config.json
+                  com.tradingjournal.desktop/config.json
                 </code>
               </p>
             </div>

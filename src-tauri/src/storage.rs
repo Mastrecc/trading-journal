@@ -45,13 +45,25 @@ pub struct SavedUpload {
 }
 
 impl StoragePaths {
-    /// Resolves the isolated per-user AppData directory (`%APPDATA%\com.tradingjournal.app` on Windows)
+    /// Resolves the isolated per-user AppData directory (`%APPDATA%\com.tradingjournal.desktop` on Windows,
+    /// `~/Library/Application Support/com.tradingjournal.desktop` on macOS)
     /// and ensures `journal.db` parent, `config.json` parent, and `uploads/YYYY-MM/` exist.
     pub fn init(app: &tauri::AppHandle) -> Result<Self, StorageError> {
         let app_data_dir = app
             .path()
             .app_data_dir()
             .map_err(|e| StorageError::AppDir(e.to_string()))?;
+
+        // Migrate seamlessly from legacy `com.tradingjournal.app` directory if new dir has no DB yet
+        if !app_data_dir.join("journal.db").exists() {
+            if let Some(parent) = app_data_dir.parent() {
+                let legacy_dir = parent.join("com.tradingjournal.app");
+                if legacy_dir.join("journal.db").exists() {
+                    let _ = copy_dir_if_missing(&legacy_dir, &app_data_dir);
+                }
+            }
+        }
+
         Self::from_root(app_data_dir)
     }
 
@@ -220,6 +232,21 @@ fn add_dir_to_zip<W: Write + std::io::Seek>(
             let mut buf = Vec::new();
             fs::File::open(&path)?.read_to_end(&mut buf)?;
             zip.write_all(&buf)?;
+        }
+    }
+    Ok(())
+}
+
+fn copy_dir_if_missing(src: &Path, dst: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(dst)?;
+    for entry in fs::read_dir(src)? {
+        let entry = entry?;
+        let src_path = entry.path();
+        let dst_path = dst.join(entry.file_name());
+        if src_path.is_dir() {
+            copy_dir_if_missing(&src_path, &dst_path)?;
+        } else if src_path.is_file() && !dst_path.exists() {
+            fs::copy(&src_path, &dst_path)?;
         }
     }
     Ok(())

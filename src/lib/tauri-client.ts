@@ -160,9 +160,13 @@ export function resolveSnapshotSrc(
   }
   const base = uploadsDirOverride ?? cachedUploadsDir;
   if (!base) return filePath;
-  const rel = filePath.replace(/^\/uploads\//, "").replace(/\//g, "\\");
-  const sep = base.endsWith("\\") || base.endsWith("/") ? "" : "\\";
-  return convertFileSrc(`${base}${sep}${rel}`);
+  const isWindows = base.includes("\\") || /^[A-Za-z]:/.test(base);
+  const targetSep = isWindows ? "\\" : "/";
+  const rel = filePath
+    .replace(/^\/uploads\//, "")
+    .replace(/[\\/]+/g, targetSep);
+  const trimmedBase = base.replace(/[\\/]+$/, "");
+  return convertFileSrc(`${trimmedBase}${targetSep}${rel}`);
 }
 
 export const tauriClient = {

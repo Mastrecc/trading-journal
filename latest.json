@@ -1,0 +1,11 @@
+{
+    "platforms":  {
+                      "windows-x86_64":  {
+                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSYTk3RHhSQkJEVzYraHJQT1p4VmRlQWdUMjNqeFlzMytOUzNiV05JY3BUQlVxR0xUcU1FTStaRW5SbGNESllTaVN5dU1EVldlM1YxcVA1WVFQNWNxajg4cnNyKzk4UGc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NDY2ODAwCWZpbGU6VHJhZGluZyBKb3VybmFsXzAuMS4xX3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjEuMQp1bTUzU3dGUTc3amY1YVJYM3JOVXRZdkg1ck5yZXB2MHFldG1lcnFjN0lNc1REK1lRRXpRdjQ5ZjNleDhpalNuTVd5L3hWeEdPaFpEbzlWNlBRZE5Ddz09Cg==",
+                                             "url":  "https://github.com/Mastrecc/trading-journal/releases/download/v.0.1.1/Trading.Journal_0.1.1_x64-setup.exe"
+                                         }
+                  },
+    "pub_date":  "2026-12-17T00:28:21Z",
+    "version":  "0.1.1",
+    "notes":  "Multi-account management (Options, Stocks, Simulated/Paper) with isolated P\u0026L."
+}
